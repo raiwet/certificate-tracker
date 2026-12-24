@@ -7,6 +7,8 @@ const Certificates = (function () {
 		['Certificate ID', '@'], ['Certificate', '@'], ['Issued by', '@'], ['Number', '@'], ['Earned', 'yyyy-mm-dd'], ['Expires', 'yyyy-mm-dd'],
 		['Remind days', 'General'], ['Link', '@'], ['Notes', '@'], ['On resume', '@'], ['Not renewing', '@'], ['Logged', '@'], ['Updated', '@'],
 	];
+	const SETTINGS = 'Certificate settings', SETTINGS_COLUMNS = [['Setting', '@'], ['Value', '@']];
+	const RESUME = COLUMNS.findIndex(column => column[0] === 'On resume');
 	const REMIND = 90;  // days before, unless you pick another
 
 	// Days are counted at noon UTC, so a clock change never adds or drops one
@@ -27,6 +29,17 @@ const Certificates = (function () {
 	// ── To and from the Sheet ────────────────────
 
 	const row = c => [c.id, c.name, c.issuer, c.number, c.earned, c.expires, c.remind, c.link, c.notes, c.onResume ? 'Yes' : '', c.retired ? 'Yes' : '', c.logged, c.updated];
+
+	// The resume column is left out for anyone who doesn't use it. shown: whether it's in use
+	const columns = shown => shown ? COLUMNS : COLUMNS.filter((column, i) => i !== RESUME);
+	const rowFor = (c, shown) => shown ? row(c) : row(c).filter((cell, i) => i !== RESUME);
+
+	const settingsRows = settings => [['Name', settings.name]];
+	// null when there's nothing there yet
+	function settingsFrom(table) {
+		const found = table && table.rows && table.rows.find(([setting]) => setting === 'Name');
+		return found ? { name: String(found[1] === null || found[1] === undefined ? '' : found[1]) } : null;
+	}
 
 	function fromTable(table) {
 		const certificates = {};
@@ -124,5 +137,5 @@ const Certificates = (function () {
 		return { fresh, repeats: found.length - fresh.length, badDate };
 	}
 
-	return { TABLE, COLUMNS, REMIND, addDays, addYears, safeLink, row, fromTable, daysLeft, state, sort, howLong, calendar, forResume, readCSV };
+	return { TABLE, COLUMNS, SETTINGS, SETTINGS_COLUMNS, REMIND, columns, rowFor, settingsRows, settingsFrom, addDays, addYears, safeLink, fromTable, daysLeft, state, sort, howLong, calendar, forResume, readCSV };
 })();

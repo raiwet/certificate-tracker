@@ -1,19 +1,28 @@
 (function () {
-	const { $, el, newId, today, growToFit, pencilButton, saved, savedConnection, saveRows, deleteRows, view, say, ask, askDelete, formProblem, connectionSettings, download, downloadCsv, importer, keepSyncing } = Tracker;  // the parts every tracker shares
+	const { $, el, newId, today, growToFit, pencilButton, saved, savedConnection, saveRows, replaceRows, deleteRows, view, say, ask, askDelete, formProblem, connectionSettings, download, downloadCsv, fileName, importer, keepSyncing } = Tracker;  // the parts every tracker shares
 	const STORAGE_KEY = 'certificate-tracker', CONNECTION_KEY = 'certificate-sheet';  // its own Sheet, apart from the other trackers
 	const COMMON = ['ATV Safety', 'Driver\u2019s Licence', 'Fall Protection', 'Ground Disturbance', 'H2S Alive', 'Standard First Aid and CPR', 'Transportation of Dangerous Goods', 'WHMIS'];  // suggested until you've used your own
 	const CALENDAR_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="4" y="5.5" width="16" height="15" rx="3"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg>';
 
 	// ── What's kept on this device ───────────────
 
-	const { data, keep } = saved(STORAGE_KEY, { certificates: {}, queue: [], lastSync: 0 });
+	const { data, keep } = saved(STORAGE_KEY, { certificates: {}, settings: { name: '' }, queue: [], lastSync: 0 });
 	const connection = savedConnection(CONNECTION_KEY);
+
+	// The resume parts only make sense with raiwet.ca/resume, so only its owner sees them. This just
+	// keeps them out of everyone else's way; there's nothing private in them.
+	const RESUME_OWNER = 'Michael Raiwet';
+	const ownsResume = () => data.settings.name === RESUME_OWNER;
+	// Anything already marked for the resume keeps its column, so another device never loses it
+	const resumeColumn = () => ownsResume() || Object.values(data.certificates).some(c => c.onResume);
+	const showResume = () => document.querySelectorAll('[data-resume]').forEach(part => { part.hidden = !ownsResume(); });
 
 	// ── Syncing with the Sheet ───────────────────
 
 	function changeToRows(op) {
-		if (op.type === 'save') return data.certificates[op.id] && saveRows(Certificates.TABLE, Certificates.COLUMNS, [Certificates.row(data.certificates[op.id])]);
+		if (op.type === 'save') return data.certificates[op.id] && saveRows(Certificates.TABLE, Certificates.columns(resumeColumn()), [Certificates.rowFor(data.certificates[op.id], resumeColumn())]);
 		if (op.type === 'delete') return deleteRows(Certificates.TABLE, 'Certificate ID', [op.id]);
+		if (op.type === 'settings') return replaceRows(Certificates.SETTINGS, Certificates.SETTINGS_COLUMNS, Certificates.settingsRows(data.settings));
 	}
 
 	const syncer = ToolSync({
@@ -21,11 +30,14 @@
 		data: () => data, keep,
 		conn: connection,
 		toOps: changeToRows,
-		pull: () => [Certificates.TABLE],
+		pull: () => [Certificates.TABLE, Certificates.SETTINGS],
 		apply(tables) {
 			data.certificates = syncer.merge(Certificates.fromTable(tables[Certificates.TABLE]), data.certificates);
+			const settings = Certificates.settingsFrom(tables[Certificates.SETTINGS]);
+			if (settings && !data.queue.some(op => op.type === 'settings')) data.settings = settings;
+			else if (!settings && data.settings.name) queue({ type: 'settings' });  // a Sheet from before there was a name
 		},
-		everything: () => Object.keys(data.certificates).map(id => ({ type: 'save', id })),
+		everything: () => Object.keys(data.certificates).map(id => ({ type: 'save', id })).concat(data.settings.name ? [{ type: 'settings' }] : []),
 		render: () => { renderAll(); },
 		shown: () => connectionPart.showNudge(),
 	});
@@ -97,7 +109,7 @@
 	function toCalendar(list, name) {
 		const file = Certificates.calendar(list, today(), new Date().toISOString());
 		if (!file) return say('Nothing with a date coming up.');
-		download(file, 'text/calendar', `${name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'certificate'}.ics`);
+		download(file, 'text/calendar', `${fileName(data.settings.name, name)}.ics`);
 	}
 	$('calendar-all').addEventListener('click', () => toCalendar(Certificates.sort(data.certificates).now, 'certificates'));
 	$('copy-resume').addEventListener('click', async () => {
@@ -203,7 +215,28 @@
 	});
 	$('export').addEventListener('click', () => {
 		const { now, earlier } = Certificates.sort(data.certificates);
-		downloadCsv([Certificates.COLUMNS.map(column => column[0]), ...[...now, ...earlier].map(Certificates.row)], `certificates-${today()}.csv`);
+		downloadCsv([Certificates.columns(resumeColumn()).map(column => column[0]), ...[...now, ...earlier].map(c => Certificates.rowFor(c, resumeColumn()))], `${fileName(data.settings.name, 'certificates', today())}.csv`);
+	});
+
+	// ── User ─────────────────────────────────────
+
+	const typedName = () => $('user-name').value.replace(/\s+/g, ' ').trim();
+	const showExample = () => { $('user-example').textContent = `${fileName(typedName() || 'your name', 'certificates', today())}.csv`; };
+	$('user-name').addEventListener('input', showExample);
+	$('open-user').addEventListener('click', () => {
+		$('user-name').value = data.settings.name;
+		showExample();
+		$('user').showModal();
+	});
+	$('user-form').addEventListener('submit', e => {
+		e.preventDefault();
+		$('user').close();
+		if (typedName() === data.settings.name) return;
+		data.settings = { ...data.settings, name: typedName() };
+		queue({ type: 'settings' });
+		say(data.settings.name ? 'Name saved.' : 'Name cleared.');
+		renderAll();
+		sync();
 	});
 
 	// ── Importing ────────────────────────────────
@@ -228,6 +261,7 @@
 	// ── Starting up ──────────────────────────────
 
 	function renderAll() {
+		showResume();
 		if (view() === 'list') renderList();
 	}
 

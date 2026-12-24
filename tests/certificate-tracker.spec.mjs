@@ -1,6 +1,6 @@
 // The Certificate Tracker's tests
 import { readFile } from 'node:fs/promises';
-import { test, expect, trackerTests, stored } from './.site/tests/kit/common.mjs';
+import { test, expect, trackerTests, stored, sheet, connect } from './.site/tests/kit/common.mjs';
 
 const all = async page => Object.values((await stored(page, 'certificate-tracker'))?.certificates || {});
 const names = async page => (await all(page)).map(c => c.name);
@@ -13,6 +13,12 @@ async function add(page, name, { earned = '', expires = '', resume = false } = {
 	if (resume) await page.check('#on-resume');
 	await page.click('#save');
 	await expect(page.locator('#view-list')).toBeVisible();
+}
+
+async function setName(page, name) {
+	await page.click('#open-user');
+	await page.fill('#user-name', name);
+	await page.click('#user-save');
 }
 
 trackerTests({ name: 'Certificate Tracker', store: 'certificate-tracker', backup: 'safety', add, labels: names });
@@ -67,6 +73,7 @@ test('the calendar file has a renewal day and an expiry day', async ({ page }) =
 test('the resume gets only what\u2019s ticked and current, without numbers', async ({ page, context }) => {
 	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 	await page.goto('./');
+	await setName(page, 'Michael Raiwet');
 	await add(page, 'WHMIS', { resume: true });
 	await add(page, 'H2S Alive', { expires: '2099-12-16', resume: true });
 	await add(page, 'Old ticket', { expires: '2020-01-01', resume: true });
@@ -98,4 +105,59 @@ test('a link that isn\u2019t a web address is refused', async ({ page }) => {
 	await page.click('#save');
 	await expect(page.locator('#certificate-status')).toContainText('web address');
 	expect(await names(page)).toEqual([]);
+});
+
+test('the resume parts are only there for Michael Raiwet, exactly', async ({ page }) => {
+	await page.goto('./');
+	await add(page, 'WHMIS');
+	const shown = async () => {
+		const button = await page.locator('#copy-resume').isVisible();
+		await page.click('#open-guide');
+		const guide = /resume/i.test(await page.locator('#guide').innerText());  // its list of topics too
+		await page.click('#guide [data-close]');
+		await page.click('label:has(input[value="add"])');
+		const box = await page.locator('#on-resume').isVisible();
+		await page.click('label:has(input[value="list"])');
+		return [button, guide, box];
+	};
+	expect(await shown()).toEqual([false, false, false]);
+	for (const name of ['michael raiwet', 'Michael Raiwet Jr', 'Mike']) { await setName(page, name); expect(await shown(), name).toEqual([false, false, false]); }
+	await setName(page, 'Michael Raiwet');
+	expect(await shown()).toEqual([true, true, true]);
+	await page.reload();
+	expect(await shown()).toEqual([true, true, true]);
+	await setName(page, 'Someone Else');
+	expect(await shown()).toEqual([false, false, false]);
+});
+
+test('files are named for the user', async ({ page }) => {
+	await page.goto('./');
+	await add(page, 'H2S Alive', { expires: '2099-12-16' });
+	const name = async (...clicks) => {
+		for (const button of clicks.slice(0, -1)) await page.click(button);
+		const [file] = await Promise.all([page.waitForEvent('download'), page.click(clicks.at(-1))]);
+		return file.suggestedFilename();
+	};
+	expect(await name('#calendar-all')).toBe('certificates.ics');
+	await setName(page, 'Zoé  O’Neil');
+	expect(await name('#calendar-all')).toBe('zoe-o-neil-certificates.ics');
+	expect(await name('#open-settings', '#export')).toMatch(/^zoe-o-neil-certificates-\d{4}-\d\d-\d\d\.csv$/);
+});
+
+test('the name and the resume ticks reach another device, and others get no resume column', async ({ page, device }) => {
+	await sheet.reset();
+	const key = await sheet.key();
+	await page.goto('./');
+	await connect(page, key);
+	await add(page, 'Plain');
+	await expect.poll(async () => JSON.stringify(await sheet.dump()), { timeout: 15000 }).toContain('Plain');
+	expect(JSON.stringify(await sheet.dump())).not.toContain('On resume');
+	await setName(page, 'Michael Raiwet');
+	await add(page, 'Ticked', { resume: true });
+	await expect.poll(async () => JSON.stringify(await sheet.dump()), { timeout: 15000 }).toContain('Ticked');
+	const other = await device();
+	await other.goto('./');
+	await connect(other, key);
+	await expect(other.locator('#copy-resume')).toBeVisible();
+	expect((await all(other)).filter(c => c.onResume).map(c => c.name)).toEqual(['Ticked']);
 });

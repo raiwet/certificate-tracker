@@ -72,7 +72,7 @@
 				</details>
 				<div class="row" id="list-actions" hidden>
 					<button type="button" id="calendar-all">Add all to calendar</button>
-					<button type="button" id="copy-resume">Copy for resume</button>
+					<button type="button" id="copy-resume" data-resume hidden>Copy for resume</button>
 				</div>
 			</section>
 
@@ -112,7 +112,7 @@
 				</div>
 				<div><label for="link">Link to a copy <span class="muted" style="font-weight: 400">(optional)</span></label><input id="link" type="url" maxlength="1000" placeholder="https://" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
 				<div><label for="notes">Notes <span class="muted" style="font-weight: 400">(optional)</span></label><textarea id="notes" rows="2" maxlength="2000"></textarea></div>
-				<label class="check"><input type="checkbox" id="on-resume">Put it on my resume</label>
+				<label class="check" data-resume hidden><input type="checkbox" id="on-resume">Put it on my resume</label>
 				<label class="check"><input type="checkbox" id="retired">I'm not renewing this one</label>
 				<p class="error" id="certificate-status" role="alert"></p>
 				<div class="row">
@@ -134,6 +134,7 @@
 				</div>
 				<button type="button" id="open-settings"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
 				<button type="button" id="open-guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Guide</span></button>
+				<button type="button" id="open-user"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>User</span></button>
 			</div>
 
 			<!-- ── Settings ────────────────────────── -->
@@ -165,6 +166,19 @@
 				</div>
 			</dialog>
 
+			<!-- ── User ────────────────────────────── -->
+			<dialog id="user" class="small-dialog" aria-labelledby="user-title">
+				<div class="dialog-head"><h2 id="user-title">User</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<form id="user-form">
+						<label for="user-name">Name</label>
+						<input id="user-name" type="text" maxlength="100" autocomplete="name">
+						<p class="field-note muted">Goes at the start of the files you download, like <span id="user-example"></span>.</p>
+						<div class="row"><button class="main" id="user-save">Save</button></div>
+					</form>
+				</div>
+			</dialog>
+
 			<!-- ── Guide ───────────────────────────── -->
 			<dialog id="guide" aria-labelledby="guide-title">
 				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
@@ -185,20 +199,24 @@
 					<p>Open the file to add them to Apple Calendar or Outlook. In Google Calendar on a computer, use <b>Settings → Import &amp; export</b>. If you change a date later, delete the old events first, since some calendars add a second set.</p>
 					</section>
 					<section class="part">
+					<h3>Your name</h3>
+					<p>Under <b>User</b>, put in your name and it goes at the start of the files you download: Export and the calendar files. It syncs to your other devices, in a tab called "Certificate settings".</p>
+					</section>
+					<section class="part">
 					<h3>Keeping a copy</h3>
 					<p>The tracker doesn't store scans. Keep those wherever you like, such as Koofr or Google Drive, and paste the address under <b>Link to a copy</b>. It opens from the list.</p>
 					</section>
-					<section class="part">
+					<section class="part" data-resume hidden>
 					<h3>Your resume</h3>
 					<p>Tick <b>Put it on my resume</b> on the ones that belong there. <b>Copy for resume</b> then copies them, A to Z, as lines for the Certificates list in the resume's <code>resume.js</code>, with expiry dates as hover notes. It leaves out numbers, notes, and any that have expired.</p>
 					</section>
 					<section class="part">
 					<h3 id="guide-import">Importing from a CSV</h3>
 					<p>In Settings, tap <b>Choose a CSV</b>, or drop the file anywhere on the page. You'll see how many it found before anything changes, and any you already have are skipped.</p>
-					<p>The first row has to be column names, in any order. Only <b>Certificate</b> is needed. The others are Issued by, Number, Earned, Expires, Remind days, Link, Notes, On resume and Not renewing. Dates are year, month, day, like 2029-12-16, and the last two are Yes or blank.</p>
-					<pre class="example">Certificate,Issued by,Earned,Expires,On resume
-H2S Alive,Energy Safety Canada,2026-12-16,2029-12-16,Yes
-WHMIS,,,,Yes</pre>
+					<p>The first row has to be column names, in any order. Only <b>Certificate</b> is needed. The others are Issued by, Number, Earned, Expires, Remind days, Link, Notes and Not renewing. Dates are year, month, day, like 2029-12-16, and Not renewing is Yes or blank.<span data-resume hidden> There's also On resume, Yes or blank.</span></p>
+					<pre class="example">Certificate,Issued by,Earned,Expires
+H2S Alive,Energy Safety Canada,2026-12-16,2029-12-16
+WHMIS,,,</pre>
 					</section>
 					<section class="part">
 					<h3>Saving</h3>
