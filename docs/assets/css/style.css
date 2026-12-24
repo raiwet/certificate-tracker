@@ -1,0 +1,26 @@
+/* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
+@layer tool {  /* after the shared layers, before states (see tool.css) */
+
+:where(html) { --brand: #4a5f78; --danger-text: #b42318; }
+@media (prefers-color-scheme: dark) { :where(html) { --brand: #a9c0dc; --danger-text: #ff8a80; } }
+
+.views { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 960px) { .views { grid-template-columns: repeat(2, 8.5rem); } }
+.foot svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#certificate-form { max-width: 40rem; }
+#certificate-status:empty { display: none; }
+
+.tool .check { margin-top: 1rem; }
+
+/* The list: what's expired in red, what's expiring in bold */
+.certificate .item-buttons { flex: none; }
+.tool .certificate button:not(.icon-btn) { min-height: 40px; }
+.expired .certificate-when { color: var(--danger-text); font-weight: 600; }
+.soon .certificate-when { font-weight: 600; }
+.stats dd { overflow-wrap: anywhere; }
+.past { margin-top: 1.8rem; }
+.past summary { width: fit-content; padding: 0.4rem 0; font-size: 1.15rem; font-weight: 600; cursor: pointer; }
+.tool #list-actions { margin-top: 1.8rem; }
+@media (max-width: 480px) { .certificate:has(.item-buttons > :nth-child(2)) { flex-wrap: wrap; } .certificate:has(.item-buttons > :nth-child(2)) > div:first-child { flex-basis: 100%; } }  /* more than one button: they go under the words, so a long name has the whole width */
+
+}

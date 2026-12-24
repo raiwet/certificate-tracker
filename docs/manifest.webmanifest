@@ -1,0 +1,29 @@
+{
+	"id": "/certificate-tracker/",
+	"name": "Certificate Tracker",
+	"short_name": "Certificates",
+	"description": "Keeps your certificates and tickets in one place, and shows what expires next.",
+	"start_url": "/certificate-tracker/",
+	"scope": "/certificate-tracker/",
+	"display": "standalone",
+	"background_color": "#ffffff",
+	"theme_color": "#4a5f78",
+	"icons": [
+		{
+			"src": "assets/png/icon.png",
+			"sizes": "192x192",
+			"type": "image/png"
+		},
+		{
+			"src": "assets/png/icon-512.png",
+			"sizes": "512x512",
+			"type": "image/png"
+		},
+		{
+			"src": "assets/png/icon-maskable.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "maskable"
+		}
+	]
+}

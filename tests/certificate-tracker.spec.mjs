@@ -1,0 +1,99 @@
+// The Certificate Tracker's tests
+import { readFile } from 'node:fs/promises';
+import { test, expect, trackerTests, stored } from './.site/tests/kit/common.mjs';
+
+const all = async page => Object.values((await stored(page, 'certificate-tracker'))?.certificates || {});
+const names = async page => (await all(page)).map(c => c.name);
+const DAY = 86400000, inDays = days => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+async function add(page, name, { earned = '', expires = '', resume = false } = {}) {
+	await page.click('label:has(input[value="add"])');
+	await page.fill('#name', name);
+	await page.fill('#earned', earned);
+	await page.fill('#expires', expires);
+	if (resume) await page.check('#on-resume');
+	await page.click('#save');
+	await expect(page.locator('#view-list')).toBeVisible();
+}
+
+trackerTests({ name: 'Certificate Tracker', store: 'certificate-tracker', backup: 'safety', add, labels: names });
+
+test('what needs renewing comes first', async ({ page }) => {
+	await page.goto('./');
+	await add(page, 'Never');
+	await add(page, 'Fine', { expires: inDays(800) });
+	await add(page, 'Soon', { expires: inDays(40) });
+	await add(page, 'Late', { expires: inDays(-40) });
+	await expect(page.locator('#certificates h2')).toHaveText(['Expired', 'Expiring soon', 'Up to date', 'No expiry date']);
+	await expect(page.locator('#certificates .certificate b')).toHaveText(['Late', 'Soon', 'Fine', 'Never']);
+	await expect(page.locator('#stats')).toContainText('Soon');
+});
+
+test('"good for" works out the expiry, leap days included', async ({ page }) => {
+	await page.goto('./');
+	await page.click('label:has(input[value="add"])');
+	await page.fill('#earned', '2028-02-29');
+	await page.click('label:has(input[name="good-for"][value="3"])');
+	await expect(page.locator('#expires')).toHaveValue('2031-02-28');
+});
+
+test('renewing keeps the old one under Earlier', async ({ page }) => {
+	await page.goto('./');
+	await add(page, 'H2S Alive', { earned: '2023-12-16', expires: '2026-12-16' });
+	await page.click('button:text-is("Renew")');
+	await expect(page.locator('[name="good-for"][value="3"]')).toBeChecked();  // as long as last time
+	await page.fill('#earned', '2026-12-16');
+	await expect(page.locator('#expires')).toHaveValue('2029-12-16');
+	await page.click('#save');
+	expect(await names(page)).toHaveLength(2);
+	await expect(page.locator('#certificates .certificate')).toHaveCount(1);
+	await expect(page.locator('#certificates')).toContainText('2029-12-16');
+	await expect(page.locator('#past-summary')).toHaveText('Earlier (1)');
+});
+
+test('the calendar file has a renewal day and an expiry day', async ({ page }) => {
+	await page.goto('./');
+	await add(page, 'First Aid, CPR', { expires: '2099-05-25' });
+	const [file] = await Promise.all([page.waitForEvent('download'), page.click('#calendar-all')]);
+	const text = await readFile(await file.path(), 'utf8');
+	expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+	expect(text).toContain('DTSTART;VALUE=DATE:20990224\r\n');  // 90 days before
+	expect(text).toContain('DTSTART;VALUE=DATE:20990525\r\nDTEND;VALUE=DATE:20990526\r\n');
+	expect(text).toContain('SUMMARY:Renew First Aid\\, CPR');
+	expect(text.split('\r\n').every(line => Buffer.byteLength(line) <= 75)).toBe(true);
+});
+
+test('the resume gets only what\u2019s ticked and current, without numbers', async ({ page, context }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.goto('./');
+	await add(page, 'WHMIS', { resume: true });
+	await add(page, 'H2S Alive', { expires: '2099-12-16', resume: true });
+	await add(page, 'Old ticket', { expires: '2020-01-01', resume: true });
+	await add(page, 'Not on it');
+	await page.click('#copy-resume');
+	await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('\t\t\t{ text: "H2S Alive", note: "Expires: 2099-12-16" },\n\t\t\t"WHMIS",');
+});
+
+test('imports a CSV, and skips what\u2019s already here', async ({ page }) => {
+	await page.goto('./');
+	const file = { name: 'c.csv', mimeType: 'text/csv', buffer: Buffer.from('Certificate,Expires,On resume\nH2S Alive,2029-12-16,Yes\nWHMIS,,Yes\n') };
+	for (const said of ['Found 2 certificates', 'Nothing new']) {
+		await page.click('#open-settings');
+		await page.setInputFiles('#import-file', file);
+		await expect(page.locator('#import-text')).toContainText(said);
+		if (said.startsWith('Found')) await page.click('#import-go');
+		await page.click('#import-dialog [data-close]');
+		await page.click('#settings [data-close]');
+	}
+	expect((await names(page)).sort()).toEqual(['H2S Alive', 'WHMIS']);
+	expect((await all(page)).every(c => c.onResume)).toBe(true);
+});
+
+test('a link that isn\u2019t a web address is refused', async ({ page }) => {
+	await page.goto('./');
+	await page.click('label:has(input[value="add"])');
+	await page.fill('#name', 'Linked');
+	await page.fill('#link', 'javascript:alert(1)');
+	await page.click('#save');
+	await expect(page.locator('#certificate-status')).toContainText('web address');
+	expect(await names(page)).toEqual([]);
+});
