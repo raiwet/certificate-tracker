@@ -34,6 +34,8 @@ test('"good for" works out the expiry, leap days included', async ({ page }) => 
 	await page.fill('#earned', '2028-02-29');
 	await page.click('label:has(input[name="good-for"][value="3"])');
 	await expect(page.locator('#expires')).toHaveValue('2031-02-28');
+	await page.click('label:has(input[name="good-for"][value="3"])');  // again: unpicked
+	await expect(page.locator('[name="good-for"]:checked')).toHaveCount(0);
 });
 
 test('renewing keeps the old one under Earlier', async ({ page }) => {
