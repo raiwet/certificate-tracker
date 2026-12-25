@@ -1,4 +1,4 @@
-(function () {
+Tracker.start(function () {
 	const { $, el, newId, today, growToFit, pencilButton, saved, savedConnection, saveRows, replaceRows, deleteRows, view, say, ask, askDelete, formProblem, connectionSettings, download, downloadCsv, fileName, importer, keepSyncing } = Tracker;  // the parts every tracker shares
 	const STORAGE_KEY = 'certificate-tracker', CONNECTION_KEY = 'certificate-sheet';  // its own Sheet, apart from the other trackers
 	const COMMON = ['ATV Safety', 'Driver\u2019s Licence', 'Fall Protection', 'Ground Disturbance', 'H2S Alive', 'Standard First Aid and CPR', 'Transportation of Dangerous Goods', 'WHMIS'];  // suggested until you've used your own
@@ -271,4 +271,4 @@
 	sync();
 	keepSyncing(syncer, () => data.lastSync);
 	document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAll(); });  // a new day may have started
-})();
+});
