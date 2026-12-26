@@ -4,6 +4,14 @@ Certificates, tickets and licences: when each was earned, when it expires and wh
 
 Live at **[raiwet.ca/certificate-tracker](https://raiwet.ca/certificate-tracker/)**, served by GitHub Pages from `docs/`.
 
+## Before relying on it
+
+- **Dates are only as good as what's typed in.** The certificate itself, or whoever issued it, has the last word on when it expires.
+- **It can't remind you while it's closed.** Add the calendar reminders. If a date changes, delete the old events first.
+- **It isn't proof of anything.** An employer will want the certificate.
+- **What's only on the device can be lost.** An iPhone's or iPad's browser can erase it after about a week without a visit, unless the tool's on the Home Screen, which keeps a separate copy of its own. Connect a Sheet, or save a backup.
+- **Anyone with the Sheet's address and key, or its connection link, can read and change what's in it.** Treat them like a password.
+
 ## Files
 
 | File | What it is |
